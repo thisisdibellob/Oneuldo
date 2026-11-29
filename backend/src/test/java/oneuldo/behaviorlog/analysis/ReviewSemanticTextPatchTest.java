@@ -50,6 +50,19 @@ class ReviewSemanticTextPatchTest {
                 .hasMessage("INVALID_REVIEW_SEMANTIC_TEXT_PATCH");
     }
 
+    @Test void returning_the_rejected_quote_verbatim_is_not_a_repair() {
+        var candidate=bad();String review=review("REPAIR",PATH,BAD);
+        var whole=catchThrowable(()->ReviewSemanticTextPatch.apply(fixture.mapper,candidate.toString(),review,patch("/analysis"+PATH,BAD)));
+        assertThat(whole).hasMessage("INVALID_REVIEW_SEMANTIC_TEXT_PATCH");
+        assertThat(ReviewSemanticTextPatch.echoedQuote(whole)).isTrue();
+        String fragmentReview=review("REPAIR",PATH,"인지하고 접근했으나");
+        var fragment=catchThrowable(()->ReviewSemanticTextPatch.apply(fixture.mapper,candidate.toString(),fragmentReview,patch("/analysis"+PATH,BAD)));
+        assertThat(ReviewSemanticTextPatch.echoedQuote(fragment)).isTrue();
+        var malformed=catchThrowable(()->ReviewSemanticTextPatch.apply(fixture.mapper,candidate.toString(),review,patch("/analysis/findings/0/id",GOOD)));
+        assertThat(malformed).hasMessage("INVALID_REVIEW_SEMANTIC_TEXT_PATCH");
+        assertThat(ReviewSemanticTextPatch.echoedQuote(malformed)).isFalse();
+    }
+
     @Test void an_owner_mismatch_the_reviewer_quotes_gets_the_same_single_path_rewrite() {
         var candidate=bad();
         for(String code:List.of("EXECUTION_OWNER_MISMATCH")) {
@@ -108,10 +121,19 @@ class ReviewSemanticTextPatchTest {
 
     @Test void three_semantically_rejected_patches_stop_and_none_is_saved_as_a_valid_checkpoint() {
         var client=client(bad());
+        // Each patch really changes the quote, and the independent review still rejects every rewrite.
+        String p1="목표 매대 위치를 인지한 뒤 접근했으나, 상품 선택으로 이어지지 않았습니다.";
+        String p2="목표 매대 위치를 먼저 인지하고 접근했으나, 상품 선택으로 이어지지 않았습니다.";
+        String p3="목표 매대 위치를 인지한 채 접근했으나, 상품 선택으로 이어지지 않았습니다.";
         when(client.complete(eq(ReviewSemanticTextPatch.SYSTEM),anyString(),eq(ReviewSemanticTextPatch.OUTPUT_TOKENS),eq(0.0)))
-                .thenReturn(new GroqChatClient.GroqChatResult(patch("/analysis"+PATH,BAD),"mock"));
+                .thenReturn(new GroqChatClient.GroqChatResult(patch("/analysis"+PATH,p1),"mock"),
+                        new GroqChatClient.GroqChatResult(patch("/analysis"+PATH,p2),"mock"),
+                        new GroqChatClient.GroqChatResult(patch("/analysis"+PATH,p3),"mock"));
         when(client.complete(eq(AnalysisPlanSemanticReview.system()),anyString(),eq(AnalysisPlanSemanticReview.OUTPUT_TOKENS),eq(0.0)))
-                .thenReturn(new GroqChatClient.GroqChatResult(review("REPAIR",PATH,BAD),"mock"));
+                .thenReturn(new GroqChatClient.GroqChatResult(review("REPAIR",PATH,BAD),"mock"),
+                        new GroqChatClient.GroqChatResult(review("REPAIR",PATH,p1),"mock"),
+                        new GroqChatClient.GroqChatResult(review("REPAIR",PATH,p2),"mock"),
+                        new GroqChatClient.GroqChatResult(review("REPAIR",PATH,p3),"mock"));
         AnalysisCheckpoints store=mock(AnalysisCheckpoints.class);
         when(store.find(anyString(),anyString(),anyInt())).thenReturn(Optional.empty());
         var audit=new ArrayList<AiBehaviorAnalysisRun.Attempt>();

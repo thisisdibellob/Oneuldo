@@ -38,7 +38,8 @@ class FinalRec2SourceBudgetTest {
         var oldFacts=(ObjectNode)beforeTable.path(ReadableSourceFacts.FIELD);
         oldFacts.set("eventsById",ReadableQuantityRows.decode(m,oldFacts.path("eventsById")));
         int beforeRequired=budget.total(AnalysisReviewPrompt.system(),beforeTable.toString()+retry,3200)+256;
-        assertThat(beforeRequired).isEqualTo(33607);
+        // 33607 + 60: GroundedPracticeContract.RULE now states the real-player (provenance.source=human) subject.
+        assertThat(beforeRequired).isEqualTo(33667);
         var codec=new FinalSourceEncoding(m);
         assertThat(codec.decode(parsed)).isEqualTo(codec.decode(beforeTable));
         var original=codec.decode(m.readTree(preflight.path("inputPrompt").asString()));var sourceBefore=original.deepCopy();

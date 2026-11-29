@@ -13,7 +13,8 @@ public final class GroundedPracticeContract {
         match goal/itemCount/support. No-selection multi-item task: reduce item burden. Reached-then-lost quantity: consider maintaining it.
         rationale/proposedPractice requires '변경: [old→new condition]. 확인: [next observable action/result]'.
         Retained conditions require another change; effects untested.
-        source=synthetic인 기록에서 실제 조작의 주어는 '합성 배우'다. '사용자/학습자가 조작했다'고 쓰지 않는다. 사람의 능력·의도는 미확인이다.
+        원본에 source=synthetic으로 기록된 경우에만 실제 조작의 주어를 '합성 배우'로 쓰고 '사용자/학습자가 조작했다'고 쓰지 않는다. 사람의 능력·의도는 미확인이다.
+        provenance.source=human이거나 synthetic 표시가 없는 기록은 실제 플레이어의 기록이다. 주어는 '플레이어'로 쓰고 '합성 배우'·'액터'·'에이전트'·PERSONA_ACTOR로 쓰지 않는다.
         장바구니 열기는 담기·제거의 증거가 아니며 도움말 열기 횟수는 도움 의존이나 그 감소의 증거가 아니다.
         """;
     private static final Pattern CAUSE = Pattern.compile(
@@ -30,6 +31,7 @@ public final class GroundedPracticeContract {
     private static final Pattern CONTROL_AS_BEHAVIOR_CAUSE=Pattern.compile("(?:실행\\s*주체|실행\\s*컨텍스트).{0,25}(?:변경|전환).{0,40}(?:이로 인해|으로 인해).{0,45}(?:행동|선택|조작).{0,20}(?:기록되지|생략|부재)");
     private static final Pattern UNRECORDED_SEARCH_INTENT=Pattern.compile("탐색\\s*의도.{0,12}(?:있었|있다|있는|보였|보인다|드러났|드러난|확인되었|확인되어)|탐색\\s*시도.{0,30}단절");
     private static final Pattern ACTOR_SUBMISSION=Pattern.compile("(?:합성\\s*(?:배우|액터|에이전트)|PERSONA_ACTOR|액터)(?:는|가)?.{0,180}(?:제출했|제출하였|제출함|제출을\\s*완료)");
+    private static final Pattern SYNTHETIC_SUBJECT=Pattern.compile("합성\\s*(?:배우|액터|에이전트|플레이어)|PERSONA_ACTOR|페르소나\\s*(?:배우|액터)");
     private static final Pattern REMOVAL_HYPOTHESIS=Pattern.compile("(?:담았|담은|추가했|추가한).{0,35}(?:제거|뺐|빼|비웠)|(?:선택|담기|추가).{0,15}(?:후|뒤|다음).{0,20}(?:제거|비우|취소)");
     private static final Pattern HELP_DEPENDENCE=Pattern.compile("(?:도움말|도움|직원).{0,15}의존.{0,15}(?:감소|증가|높|낮|줄|나타|보이|추정|판단|확인되)|(?:도움말|도움|직원).{0,15}의존(?:했|한다|하는\\s*경향)");
     private static final Pattern NAMED_PURPOSE_ALTERNATIVES=Pattern.compile("(?:행동|열기|닫기|선택).{0,80}(?:목표\\s*확인|오류\\s*수정|단순\\s*탐색|의도적).{0,80}(?:혹은|또는|아니면).{0,80}(?:인지|했는지|의도)");
@@ -52,6 +54,7 @@ public final class GroundedPracticeContract {
         var proofs=new ArrayList<String>();proofs(source,proofs);
         var issues=new ArrayList<Violation>();
         boolean systemOnlySubmission=onlySystemSubmission(source);
+        boolean realPlayer=!recordedSynthetic(source)&&originalHas(source,"source","human");
         boolean hasQuantityAction=recordedCode(source,"SHOP.ITEM_SELECTED")||recordedCode(source,"SHOP.QUANTITY_CHANGED");
         for(var entry:texts.entrySet()) {
             String path=entry.getKey(),text=entry.getValue();
@@ -78,6 +81,8 @@ public final class GroundedPracticeContract {
             if(!path.startsWith("/practicePlan/")&&!path.contains("suggestedSupport")&&recordedSynthetic(source)
                 &&Pattern.compile("(?:학습자|사용자)(?:\\(PERSONA_ACTOR\\))?(?:는|가).{0,45}(?:열|닫|선택|조정|추가|찾|담|포기)|학습자.{0,25}(?:행동을 완료할 기회|의도적 행동 범위)|학습자.{0,30}의도적\\s*행동.{0,25}(?:대체|방해)").matcher(text).find())
                 issues.add(new Violation("SYNTHETIC_ACTOR_ATTRIBUTION",path,text,"원본은 합성 PERSONA_ACTOR 기록이다. 기록된 조작을 합성 배우에게 귀속하고 인간 학습자 행동이나 의도로 바꾸지 않는다. 인간 능력의 미확인 한계는 보존한다."));
+            if(realPlayer&&SYNTHETIC_SUBJECT.matcher(text).find())
+                issues.add(new Violation("REAL_PLAYER_CALLED_SYNTHETIC",path,text,"원본은 synthetic 표시가 없는 실제 플레이어 기록이다(provenance.source=human). '합성 배우' 등 합성 주어를 '플레이어'로 바꾸고 나머지 사실·숫자·근거는 그대로 둔다."));
             if((path.contains("suggestedSupport")||path.startsWith("/practicePlan/"))&&Arrays.stream(text.split("(?<=[.!?。])\\s+|\\n")).anyMatch(clause->UNIMPLEMENTED.matcher(clause).find()&&!DENIAL.matcher(clause).find()))
                 issues.add(new Violation("UNSUPPORTED_CAPABILITY",path,text,"현재 구현되지 않은 자동 잠금/버튼 제한/강조/화살표/자동 부족 알림/음성 지원이다. 원본 관찰과 수치를 유지하고 실제 안내/과제 조건으로 제안한다."));
         }

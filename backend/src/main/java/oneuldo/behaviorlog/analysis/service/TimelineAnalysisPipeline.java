@@ -705,7 +705,11 @@ public final class TimelineAnalysisPipeline {
                 if("INVALID_REVIEW_SEMANTIC_TEXT_PATCH".equals(failure.getMessage()) || "OUTPUT_TRUNCATED".equals(failure.getMessage())
                         || details!=null && "INLINE_REVIEW_REFERENCE_NOT_ALLOWED".equals(details.code())) {
                     corrected=before;
-                    correction="\nRepair attempt "+(patchAttempt+2)+": previous patch failed its string contract. Return one allowedTextPath string, concise Korean, no inline E IDs; all other candidate fields stay unchanged.";
+                    correction=ReviewSemanticTextPatch.echoedQuote(failure)
+                            ?"\nRepair attempt "+(patchAttempt+2)+": previous patch returned replaceOnlyQuote verbatim, which the independent review already rejected. "
+                                    +"Rewrite that quote so the reported issue no longer applies: keep only the recorded action and state that the unrecorded part (cognition, intent, capability or station) is not confirmed by the originals. "
+                                    +"Return one allowedTextPath string, concise Korean, no inline E IDs; all other candidate fields stay unchanged."
+                            :"\nRepair attempt "+(patchAttempt+2)+": previous patch failed its string contract. Return one allowedTextPath string, concise Korean, no inline E IDs; all other candidate fields stay unchanged.";
                     continue;
                 }
                 throw failure;

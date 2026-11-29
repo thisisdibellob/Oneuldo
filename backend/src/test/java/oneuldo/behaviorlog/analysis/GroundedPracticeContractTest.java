@@ -125,6 +125,18 @@ class GroundedPracticeContractTest {
   assertThat(GroundedPracticeContract.inspect(a,source,false)).extracting(GroundedPracticeContract.Violation::code).contains("SYNTHETIC_ACTOR_ATTRIBUTION","OVERBROAD_NONPERFORMANCE","UNACTIONABLE_SUPPORT","UNCONFIRMED_CAUSE");
   assertThat(GroundedPracticeContract.inspect(m.readTree("{\"summary\":\"합성 배우가 장바구니를 열었으며 인간 학습자의 능력으로 해석할 수 없습니다.\"}"),source,false)).isEmpty();
  }
+ @Test void realPlayerRecordIsNeverDescribedAsASyntheticActor() {
+  var human=m.readTree("{\"startingConditions\":{\"provenance\":{\"source\":\"human\"}}}");
+  var called=m.readTree("{\"summary\":\"합성 배우는 과일 매대에서 바나나를 선택했습니다.\",\"findings\":[{\"interpretation\":\"PERSONA_ACTOR가 수량을 조정했습니다.\"}]}");
+  assertThat(GroundedPracticeContract.inspect(called,human,false)).extracting(GroundedPracticeContract.Violation::code)
+    .containsExactly("REAL_PLAYER_CALLED_SYNTHETIC","REAL_PLAYER_CALLED_SYNTHETIC");
+  assertThat(GroundedPracticeContract.inspect(m.readTree("{\"summary\":\"플레이어는 과일 매대에서 바나나를 선택했습니다.\"}"),human,false)).isEmpty();
+  // Persona records keep their synthetic subject, and a record without any provenance is not judged either way.
+  var persona=m.readTree("{\"startingConditions\":{\"provenance\":{\"source\":\"synthetic\"}}}");
+  assertThat(GroundedPracticeContract.inspect(called.deepCopy(),persona,false)).extracting(GroundedPracticeContract.Violation::code).doesNotContain("REAL_PLAYER_CALLED_SYNTHETIC");
+  assertThat(GroundedPracticeContract.inspect(called,m.createObjectNode(),false)).extracting(GroundedPracticeContract.Violation::code).doesNotContain("REAL_PLAYER_CALLED_SYNTHETIC");
+  assertThat(GroundedPracticeContract.RULE).contains("provenance.source=human").contains("'플레이어'");
+ }
  @Test void actualCommaSeparatedPurposeCandidatesAreNotSourceEvidence() {
   var a=m.readTree("{\"uncertainties\":[\"장바구니 열기 조작이 단순 확인인지, 선택 시도 후 실패인지 명확하지 않습니다.\"]}");
   assertThat(GroundedPracticeContract.inspect(a,m.createObjectNode(),false)).extracting(GroundedPracticeContract.Violation::code).contains("UNCONFIRMED_CAUSE");

@@ -87,6 +87,9 @@ public final class ReviewSemanticTextPatch {
             String prefix=old.substring(0,begin), suffix=old.substring(end);
             if(!proposed.startsWith(prefix) || !proposed.endsWith(suffix)
                     || proposed.length()<=prefix.length()+suffix.length()) invalid();
+            // Echoing the rejected quote is not a repair: accepting it would rerun the same review on the same text.
+            if(proposed.substring(prefix.length(),proposed.length()-suffix.length()).equals(target.quote()))
+                throw new IllegalArgumentException("INVALID_REVIEW_SEMANTIC_TEXT_PATCH",new IllegalStateException(UNCHANGED_QUOTE));
             // Source quantities/times remain literal even if a reviewer quoted them together
             // with the faulty phrase. This does not choose a replacement or a judgment.
             if(!numbers(old).equals(numbers(proposed))) invalid();
@@ -113,4 +116,9 @@ public final class ReviewSemanticTextPatch {
         var result=new ArrayList<String>();var found=NUMBERS.matcher(quantityText);while(found.find())result.add(found.group());return result;
     }
     private static void invalid() { throw new IllegalArgumentException("INVALID_REVIEW_SEMANTIC_TEXT_PATCH"); }
+    static final String UNCHANGED_QUOTE="UNCHANGED_FLAGGED_QUOTE";
+    /** True when the patch was rejected only because it returned the flagged quote verbatim. */
+    public static boolean echoedQuote(Throwable failure) {
+        return failure!=null && failure.getCause()!=null && UNCHANGED_QUOTE.equals(failure.getCause().getMessage());
+    }
 }
