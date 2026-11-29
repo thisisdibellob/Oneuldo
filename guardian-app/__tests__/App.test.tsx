@@ -15,6 +15,11 @@ test('demo navigation, detail and route actions work without a game app or serve
   expect(screen.getByTestId('route-review')).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: '직원에게 우유 위치를 물었어요 위치 보기' }));
   expect(screen.getByText('1:19 / 2:28')).toBeTruthy();
+  const scrubber = screen.getByTestId('route-scrubber');
+  fireEvent(scrubber, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+  expect(screen.getByText('1:12 / 2:28')).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: '8배속' }));
+  expect(screen.getByRole('button', { name: '8배속' }).props.accessibilityState).toMatchObject({ selected: true });
   fireEvent.press(screen.getByRole('button', { name: '상세 닫기' }));
   fireEvent.press(screen.getByRole('button', { name: '시연 정보' }));
   fireEvent.press(screen.getByRole('button', { name: '시연 종료' }));

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { actionLabel, clippedRoute, routePointAt, time, type RouteSnapshot } from './domain';
-import { Button, Icon, Meta, u } from './ui';
+import { Icon, Meta, u } from './ui';
 import { c, f } from './theme';
 
 const fixtureStyle = {
@@ -24,7 +24,7 @@ export function RouteReview({ route }: { route: RouteSnapshot }) {
   }, [playing, speed, route.durationSeconds]);
   const scale = width / route.width, points = clippedRoute(route.points, seconds), position = route.actions.find(a => a.id === selected) ?? routePointAt(route.points, seconds);
   const choose = (id: string, elapsedSeconds: number) => { setPlaying(false); setSelected(id); setSeconds(elapsedSeconds); };
-  const progress = route.durationSeconds ? seconds / route.durationSeconds : 0;
+  const seek = (next: number) => { setPlaying(false); setSelected(null); setSeconds(Math.max(0, Math.min(route.durationSeconds, next))); };
   return <View testID="route-review" style={{ gap: 16 }}>
     <View testID="route-map" onLayout={e => setWidth(Math.max(1, e.nativeEvent.layout.width))} style={[s.map, { aspectRatio: route.width / route.height }]}>
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height: route.height * scale }}>
@@ -38,20 +38,18 @@ export function RouteReview({ route }: { route: RouteSnapshot }) {
       </Pressable>)}
     </View>
 
-    <View style={{ gap: 8 }}>
-      <View style={s.progressTrack}><View style={[s.progressFill, { width: `${progress * 100}%` }]} /></View>
-      <View style={[u.row, { justifyContent: 'space-between' }]}>
-        <Text style={u.small}>이동 경로 재생</Text>
-        <Text style={{ fontFamily: f.semibold, fontSize: 13, color: c.ink, fontVariant: ['tabular-nums'] }}>{time(seconds)} / {time(route.durationSeconds)}</Text>
+    <View style={{ gap: 6 }}>
+      <Scrubber seconds={seconds} duration={route.durationSeconds} marks={route.actions.map(a => a.elapsedSeconds)} onSeek={seek} />
+      <View style={[u.row, { gap: 12 }]}>
+        <PlayButton playing={playing} disabled={!route.points.length} onPress={() => { setSelected(null); if (!playing && seconds >= route.durationSeconds) setSeconds(0); setPlaying(v => !v); }} />
+        <Text style={{ flex: 1, fontFamily: f.semibold, fontSize: 14, color: c.ink, fontVariant: ['tabular-nums'] }}>{time(seconds)}<Text style={{ fontFamily: f.medium, color: c.muted }}> / {time(route.durationSeconds)}</Text></Text>
+        <View style={[u.row, { gap: 2 }]}>{SPEEDS.map(v => { const on = speed === v; return <Pressable key={v} accessibilityRole="button" accessibilityLabel={`${v}배속`} accessibilityState={{ selected: on }} onPress={() => setSpeed(v)} hitSlop={4}
+          style={({ pressed }) => [s.speed, (on || pressed) && { backgroundColor: c.canvas }]}>
+          <Text style={{ fontFamily: on ? f.bold : f.medium, fontSize: 14, color: on ? c.ink : c.muted, fontVariant: ['tabular-nums'] }}>{v}×</Text>
+        </Pressable>; })}</View>
       </View>
     </View>
-    <View style={[u.row, { gap: 8, flexWrap: 'wrap' }]}>
-      <Button compact label={playing ? '경로 일시정지' : '경로 재생'} title={playing ? '일시정지' : '재생'} icon={playing ? 'pause' : 'play'} onPress={() => { setSelected(null); if (!playing && seconds >= route.durationSeconds) setSeconds(0); setPlaying(v => !v); }} disabled={!route.points.length} />
-      <Button compact label="처음" icon="play-skip-back-outline" tone="secondary" onPress={() => { setPlaying(false); setSeconds(0); setSelected(null); }} />
-      <Button compact label="전체" icon="scan-outline" tone="secondary" onPress={() => { setPlaying(false); setSeconds(route.durationSeconds); setSelected(null); }} />
-      <Button compact label={`${speed}배속`} icon="speedometer-outline" tone="ghost" onPress={() => setSpeed(v => v === 2 ? 1 : 2)} />
-    </View>
-    <Text style={u.small}>선은 이동 경로, 번호는 행동 위치예요. 재생하면 이동 순서대로 이어져요.</Text>
+    <Text style={u.small}>선은 이동 경로, 번호는 행동 위치예요. 시간 줄을 끌면 원하는 순간으로 바로 옮겨 볼 수 있어요.</Text>
 
     <View style={{ gap: 2, marginTop: 4 }}>
       <Text style={[u.label, { marginBottom: 8 }]}>행동 순서</Text>
@@ -72,7 +70,44 @@ export function RouteReview({ route }: { route: RouteSnapshot }) {
     </View>
   </View>;
 }
+const SPEEDS = [1, 2, 4, 8] as const;
+
+function PlayButton({ playing, disabled, onPress }: { playing: boolean; disabled: boolean; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={playing ? '경로 일시정지' : '경로 재생'} disabled={disabled} onPress={onPress}
+    style={({ pressed }) => [s.play, disabled && { opacity: .4 }, pressed && { transform: [{ scale: .94 }] }]}>
+    <View style={!playing && { marginLeft: 2 }}><Icon name={playing ? 'pause' : 'play'} size={20} color="#FFFFFF" /></View>
+  </Pressable>;
+}
+
+// 끌거나 눌러서 원하는 시점으로 옮기는 시간 줄. 행동 시점은 작은 눈금으로 보여 준다.
+function Scrubber({ seconds, duration, marks, onSeek }: { seconds: number; duration: number; marks: number[]; onSeek: (s: number) => void }) {
+  const ref = useRef<View>(null), box = useRef({ x: 0, w: 1 }), [dragging, setDragging] = useState(false);
+  const measure = () => ref.current?.measureInWindow((x, _y, w) => { if (w) box.current = { x, w }; });
+  const at = (e: GestureResponderEvent) => { const { x, w } = box.current; onSeek(Math.max(0, Math.min(1, (e.nativeEvent.pageX - x) / w)) * duration); };
+  const ratio = duration ? Math.min(1, seconds / duration) : 0, step = Math.max(1, Math.round(duration / 20));
+  return <View ref={ref} onLayout={measure} testID="route-scrubber"
+    accessible accessibilityRole="adjustable" accessibilityLabel="재생 위치" accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(seconds), text: `${time(seconds)} / ${time(duration)}` }}
+    accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => onSeek(seconds + (e.nativeEvent.actionName === 'increment' ? step : -step))}
+    onStartShouldSetResponder={() => duration > 0} onMoveShouldSetResponder={() => duration > 0} onResponderTerminationRequest={() => false}
+    onResponderGrant={e => { setDragging(true); ref.current?.measureInWindow((x, _y, w) => { if (w) box.current = { x, w }; at(e); }); at(e); }}
+    onResponderMove={at} onResponderRelease={() => setDragging(false)} onResponderTerminate={() => setDragging(false)}
+    // @ts-expect-error 웹 전용: 방향키로도 옮길 수 있게
+    onKeyDown={Platform.OS === 'web' ? (e: { key: string; preventDefault: () => void }) => { const d = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0; if (d) { e.preventDefault(); onSeek(seconds + d); } } : undefined}
+    focusable style={[s.scrub, Platform.OS === 'web' && ({ cursor: dragging ? 'grabbing' : 'pointer', userSelect: 'none', touchAction: 'none' } as object)]}>
+    <View pointerEvents="none" style={s.progressTrack}>
+      <View style={[s.progressFill, { width: `${ratio * 100}%` }]} />
+      {marks.map((m, i) => <View key={i} style={[s.tick, { left: `${(duration ? m / duration : 0) * 100}%` }, m <= seconds && { backgroundColor: 'rgba(255,255,255,0.85)' }]} />)}
+    </View>
+    <View pointerEvents="none" style={[s.thumb, { left: `${ratio * 100}%` }, dragging && { transform: [{ scale: 1.2 }] }]} />
+  </View>;
+}
+
 const s = StyleSheet.create({
+  scrub: { height: 32, justifyContent: 'center' },
+  play: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.brandDeep, alignItems: 'center', justifyContent: 'center' },
+  speed: { minWidth: 40, height: 32, paddingHorizontal: 8, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  tick: { position: 'absolute', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: c.faint },
+  thumb: { position: 'absolute', top: 7, width: 18, height: 18, marginLeft: -9, borderRadius: 9, backgroundColor: c.paper, borderWidth: 4, borderColor: c.brand, boxShadow: '0 1px 4px rgba(20, 24, 22, 0.18)' },
   map: { width: '100%', maxWidth: 540, alignSelf: 'center', borderRadius: 20, backgroundColor: c.canvas, overflow: 'hidden', borderWidth: 1, borderColor: c.lineSoft },
   positionDot: { position: 'absolute', width: 18, height: 18, borderRadius: 9, backgroundColor: c.brandDeep, borderWidth: 3, borderColor: '#fff', boxShadow: '0 0 0 6px rgba(18, 160, 122, 0.22)' },
   marker: { position: 'absolute', width: 22, height: 22, borderRadius: 11, backgroundColor: c.brandDeep, borderWidth: 2, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', zIndex: 5 },

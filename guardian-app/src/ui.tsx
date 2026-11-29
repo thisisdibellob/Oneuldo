@@ -1,5 +1,5 @@
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
-import { Fragment, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Children, createContext, Fragment, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, Easing, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { c, f, shadow } from './theme';
 import { useMotionAllowed, useRevealProgress } from './DashboardMotion';
@@ -52,12 +52,42 @@ export function Pill({ children, tone = 'neutral', icon }: { children: ReactNode
 }
 
 // 기간·탭 전환용 분할 버튼. 각 항목은 버튼 역할과 선택 상태를 가진다.
-export function Segmented({ children }: { children: ReactNode }) { return <View style={u.segmented}>{children}</View>; }
+// 회색 바탕 위에서 선택된 흰 칸이 옆으로 미끄러지는 선택 버튼 묶음.
+// 흰 칸 위치는 앞 칸들의 너비를 더해 계산한다(옆 칸 너비가 바뀌어도 어긋나지 않게).
+type SegApi = { report: (i: number, w: number) => void; select: (i: number) => void };
+const SegContext = createContext<SegApi | null>(null), SegIndex = createContext(0);
+const SEG_PAD = 4;
+export function Segmented({ children }: { children: ReactNode }) {
+  const motion = useMotionAllowed(), x = useRef(new Animated.Value(0)).current, w = useRef(new Animated.Value(0)).current, [ready, setReady] = useState(false);
+  const widths = useRef<number[]>([]), sel = useRef(-1), shown = useRef(-1);
+  const sync = () => {
+    const i = sel.current, ws = widths.current; if (i < 0) return; for (let k = 0; k <= i; k++) if (typeof ws[k] !== 'number') return;
+    const nx = SEG_PAD + ws.slice(0, i).reduce((a, b) => a + b, 0), nw = ws[i];
+    if (shown.current < 0 || shown.current === i || !motion) { x.setValue(nx); w.setValue(nw); setReady(true); }
+    else { const cfg = { speed: 22, bounciness: 2, useNativeDriver: false }; Animated.parallel([Animated.spring(x, { toValue: nx, ...cfg }), Animated.spring(w, { toValue: nw, ...cfg })]).start(); }
+    shown.current = i;
+  };
+  const api = useRef<SegApi>({ report: () => {}, select: () => {} }).current;
+  api.report = (i, v) => { widths.current[i] = v; sync(); };
+  api.select = i => { sel.current = i; sync(); };
+  return <View style={u.segmented}>
+    <Animated.View pointerEvents="none" style={[u.segThumb, { opacity: ready ? 1 : 0, left: x, width: w }]} />
+    <SegContext.Provider value={api}>{Children.toArray(children).map((child, i) => <SegIndex.Provider key={i} value={i}>{child}</SegIndex.Provider>)}</SegContext.Provider>
+  </View>;
+}
 export function Choice({ label, selected, onPress, accessibilityLabel, icon }: { label: string; selected: boolean; onPress: () => void; accessibilityLabel?: string; icon?: IconName }) {
+  const seg = useContext(SegContext), index = useContext(SegIndex), [minW, setMinW] = useState<number>();
+  useEffect(() => { if (selected) seg?.select(index); }, [selected, seg, index]);
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ selected }} onPress={onPress}
-    style={[u.choice, selected && u.choiceOn]}>
-    {icon && <Icon name={icon} size={15} color={selected ? c.ink : c.muted} />}
-    <Text style={{ fontSize: 13, fontFamily: selected ? f.semibold : f.medium, color: selected ? c.ink : c.muted }}>{label}</Text>
+    // 칸 너비를 정수 픽셀로 고정해 흰 칸과 칸 사이에 소수점 오차가 생기지 않게 한다
+    onLayout={seg ? e => { const v = e.nativeEvent.layout.width; if (minW == null && v % 1 !== 0) { setMinW(Math.ceil(v)); return; } if (minW == null && Platform.OS === 'web') { setMinW(Math.round(v) + 1); return; } seg.report(index, v); } : undefined}
+    style={[u.choice, minW != null && { width: minW }, selected && !seg && u.choiceOn]}>
+    {icon && <Icon name={icon} size={16} color={selected ? c.ink : c.muted} />}
+    {/* 굵은 글씨 폭을 미리 잡아 두어, 선택이 바뀌어도 칸 크기와 여백이 그대로다 */}
+    <View style={{ alignItems: 'center' }}>
+      <Text style={[u.choiceText, { fontFamily: selected ? f.semibold : f.medium, color: selected ? c.ink : c.muted }]}>{label}</Text>
+      <Text aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[u.choiceText, { fontFamily: f.semibold, height: 0, opacity: 0, overflow: 'hidden' }]}>{label}</Text>
+    </View>
   </Pressable>;
 }
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
@@ -154,8 +184,8 @@ export function RefreshButton({ label, onPress }: { label: string; onPress: () =
   const spin = useRef(new Animated.Value(0)).current, [hover, setHover] = useState(false);
   const run = () => { spin.setValue(0); Animated.timing(spin, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start(); onPress(); };
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={run} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
-    style={[u.refresh, hover && { backgroundColor: '#F4F5F6' }]}>
-    <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><Icon name="refresh" size={18} color={c.sub} /></Animated.View>
+    style={({ pressed }) => [u.refresh, (hover || pressed) && { backgroundColor: '#E5E7E9' }]}>
+    <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><Icon name="refresh" size={19} color={c.sub} /></Animated.View>
   </Pressable>;
 }
 
@@ -163,7 +193,7 @@ export const u = StyleSheet.create({
   tipFrame: { position: 'absolute', top: 28, alignItems: 'flex-start' },
   tip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 6, backgroundColor: '#EFEFEF', boxShadow: '0 0 0 1px rgba(0, 0, 0, 0.06), 0 6px 16px rgba(0, 0, 0, 0.08)' },
   linkButton: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingLeft: 14, paddingRight: 12, borderRadius: 10, backgroundColor: c.canvas },
-  refresh: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.paper, boxShadow: '0 0 0 1px rgba(20, 24, 22, 0.07)' },
+  refresh: { width: 44, height: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EEEFF1' },
   row: { flexDirection: 'row', alignItems: 'center' },
   card: { backgroundColor: c.paper, borderRadius: 22, padding: 24, ...shadow },
   section: { fontFamily: f.bold, fontSize: 18, color: c.ink, lineHeight: 26, letterSpacing: -.4 },
@@ -174,9 +204,11 @@ export const u = StyleSheet.create({
   buttonCompact: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12 },
   iconButton: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' },
-  segmented: { flexDirection: 'row', backgroundColor: c.paper, borderRadius: 12, padding: 3, gap: 2, alignSelf: 'flex-start', boxShadow: '0 0 0 1px rgba(20, 24, 22, 0.07)' },
-  choice: { minHeight: 34, paddingHorizontal: 14, borderRadius: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  choiceOn: { backgroundColor: '#F0F1F3' },
+  segmented: { flexDirection: 'row', backgroundColor: '#EEEFF1', borderRadius: 11, padding: 4, alignSelf: 'flex-start' },
+  choice: { minHeight: 36, paddingHorizontal: 17, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  segThumb: { position: 'absolute', top: 4, bottom: 4, borderRadius: 8, backgroundColor: c.paper },
+  choiceText: { fontSize: 14, lineHeight: 20, ...(Platform.OS === 'web' ? { whiteSpace: 'nowrap' } as object : {}) },
+  choiceOn: { backgroundColor: c.paper },
   chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: c.line, backgroundColor: c.paper, justifyContent: 'center' },
   alert: { backgroundColor: c.mint, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   input: { minHeight: 52, borderRadius: 14, paddingHorizontal: 16, backgroundColor: c.canvas, fontFamily: f.regular, color: c.ink, fontSize: 15 },
