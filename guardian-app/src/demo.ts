@@ -40,7 +40,7 @@ export function createDemoData(now = new Date()): GuardianData {
       { id: 'finding-2', observation: '부탁받은 수량에 맞춰 물건을 담았어요.', interpretation: '이 과제의 사과 2개와 우유 1개를 목록과 일치하게 골랐어요.', evidence: '0:47 사과 2개, 1:37 우유 1개 담기 기록이 있어요.', evidenceEventIds: ['a2', 'a6'], suggestedSupport: '다음에도 담은 뒤 목록과 한 번 비교할 시간을 주세요.', alternativeExplanations: ['같은 물품에 익숙해진 영향이 있을 수 있어요.'] },
     ],
     nextPractice: '같은 배치와 물품으로 한 번 더 연습하며 스스로 확인하는 과정을 살펴봐요.',
-    uncertainties: ['게임 안의 한 번의 수행이며 실제 생활에서의 수행을 보장하지 않아요.', '조건이 다른 과제의 점수와 직접 비교하지 않았어요.'],
+    uncertainties: ['한 번의 게임 수행이며 실제 생활에서의 수행을 보장하지 않습니다.', '조건이 다른 과제의 점수와 직접 비교하지 않았습니다.'],
     analysisCreatedAt: at(0), route,
   };
   const reports: Report[] = [base,
@@ -52,7 +52,7 @@ export function createDemoData(now = new Date()): GuardianData {
   ];
   // Only the first scenario has a grounded action/route bundle. Do not reuse its
   // evidence or analysis timestamp for another illustrative report.
-  for (const report of reports.slice(1)) { report.findings = []; report.analysisCreatedAt = report.completedAt; report.uncertainties = ['화면 설명용으로 만든 가상 기록이에요.']; }
+  for (const report of reports.slice(1)) { report.findings = []; report.analysisCreatedAt = report.completedAt; report.uncertainties = [...base.uncertainties]; }
   return { children: [
     { id: 'demo-hayun', name: '하윤', initials: '하', color: '#E7ECDD', linkedAt: at(20) },
     { id: 'demo-doyun', name: '도윤', initials: '도', color: '#F1E6D9', linkedAt: at(12) },

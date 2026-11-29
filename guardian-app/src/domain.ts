@@ -18,9 +18,9 @@ export const gameLabel = { market: '장보기', bus: '버스 이용', library: '
 export const actionLabel = { 'shelf-opened': '매대 열기', 'shelf-closed': '매대 닫기', 'item-added': '상품 담기', 'item-removed': '상품 내려놓기', 'staff-talked': '직원과 대화' };
 export function time(seconds: number) { const n = Math.max(0, Math.floor(seconds)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; }
 export function dateLabel(date: string, withTime = false) { const d = new Date(date); return `${d.getMonth() + 1}월 ${d.getDate()}일${withTime ? ` ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : ''}`; }
-export function reportsFor(data: GuardianData, childId: string, days: number, now = Date.now()) {
-  const cut = new Date(now); cut.setHours(0, 0, 0, 0); cut.setDate(cut.getDate() - days + 1);
-  return data.reports.filter(r => r.childId === childId && Date.parse(r.completedAt) >= cut.getTime() && Date.parse(r.completedAt) <= now).sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt));
+export function reportsFor(data: GuardianData, childId: string, days?: number, now = Date.now()) {
+  const cut = new Date(now); cut.setHours(0, 0, 0, 0); if (days !== undefined) cut.setDate(cut.getDate() - days + 1);
+  return data.reports.filter(r => r.childId === childId && (days === undefined || Date.parse(r.completedAt) >= cut.getTime()) && Date.parse(r.completedAt) <= now).sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt));
 }
 export function routePointAt(points: RoutePoint[], seconds: number): RoutePoint | undefined {
   if (!points.length) return undefined;
