@@ -1,6 +1,16 @@
 # 보호자 API 연결 계약 (구현 제안)
 
-2026-11-20. **아래 guardian 경로는 새 앱의 클라이언트 계약이며 현 백엔드에 구현되어 있다는 뜻이 아니다.** 기존 인증 경로만 현재 서버에서 확인했다.
+2026-11-20 작성, 2026-11-28 백엔드 구현 반영. 아래 guardian 경로는 `backend/src/main/java/oneuldo/guardian/`에 구현되어 있다(마이그레이션 `V40__create_guardian_links.sql`). 운영 DB에 V40을 적용하기 전에는 404/500이 날 수 있다.
+
+## 자녀 측 경로 (게임 앱 '가족' 화면)
+
+| 메서드 / 경로 | 응답 |
+| --- | --- |
+| POST `/api/guardian-links/codes` | `{code, expiresAt}`. 코드 발급 자체가 공유 동의다. 8자리, 10분, 한 번만 사용. 새 코드를 만들면 이전 코드는 만료된다. 서버에는 SHA-256 해시만 저장한다. |
+| GET `/api/guardian-links/guardians` | 연결된 보호자 `[{id,name,linkedAt}]` |
+| DELETE `/api/guardian-links/guardians/{guardianId}` | 자녀가 공유를 끊는다. 204, 활성 연결이 없으면 403 |
+
+보호자 연결 시도는 15분 동안 실패 5번이면 429를 돌려준다. 보호자 경로는 JWT의 role이 PARENT가 아니면 403이다.
 
 ## 계정과 승인
 
