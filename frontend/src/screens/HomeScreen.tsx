@@ -33,13 +33,15 @@ const news = [
 ];
 
 type HomeScreenProps = {
+  /** Signed-in name; guests see a neutral greeting. */
+  userName?: string | null;
   practices: QuestSummary[];
   loading: boolean;
   error: string | null;
   onQuest: (uuid: string) => void;
 };
 
-export function HomeScreen({ practices, loading, error, onQuest }: HomeScreenProps) {
+export function HomeScreen({ userName, practices, loading, error, onQuest }: HomeScreenProps) {
   const progress = useUserProgress();
   const [listType, setListType] = useState<'todo' | 'quest'>('todo');
   const [todoChecked, setTodoChecked] = useState<boolean[]>(Array(6).fill(false));
@@ -60,7 +62,7 @@ export function HomeScreen({ practices, loading, error, onQuest }: HomeScreenPro
         Lv.{progress.level} · {progress.streak > 0 ? `연속 학습 ${progress.streak}일!` : '오늘 활동하면 연속 학습이 시작돼요'}
       </Text>
       <View style={styles.greetingRow}>
-        <Text style={styles.greeting}>진욱님,{'\n'}오늘도 함께 해 볼까요?</Text>
+        <Text style={styles.greeting}>{userName ? `${userName}님,` : '반가워요,'}{'\n'}오늘도 함께 해 볼까요?</Text>
         {/* 퀘스트 탭과 같은 연속 학습 불꽃 표시 */}
         <View accessibilityLabel={`연속 학습 ${progress.streak}일`} style={styles.streakBadge} testID="home-streak">
           <Ionicons color={progress.streak > 0 ? '#FF6C64' : '#CCCCCC'} name="flame" size={20} />

@@ -30,8 +30,13 @@ import { useActivityAlbum } from '../game/activityAlbum';
 import { syncUserProgress, useUserProgress } from '../progress/userProgress';
 import { LevelUpCelebration } from '../components/LevelUpCelebration';
 
+/** Server quests that are played as a game simulation instead of choice steps. */
+const QUEST_SIMULATIONS: Record<string, 'market' | 'cafe'> = { SHOP_AT_MARKET: 'market', ORDER_AT_CAFE: 'cafe' };
+
 type AppShellProps = {
   accessToken: string | null;
+  /** Name from the login response; null for guests. */
+  userName?: string | null;
   aiVariation: AiVariationSettings;
   quests: QuestSummary[];
   questsLoading: boolean;
@@ -42,6 +47,7 @@ type AppShellProps = {
 
 export function AppShell({
   accessToken,
+  userName = null,
   aiVariation,
   quests,
   questsLoading,
@@ -54,13 +60,13 @@ export function AppShell({
   const [tab, setTab] = useState(0);
   const [practice, setPractice] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [familyOpen, setFamilyOpen] = useState(false);
   const [gamePlaying, setGamePlaying] = useState(false);
   const [gameActivity, setGameActivity] = useState<'day' | 'bus' | 'market' | 'errand' | 'phishing' | 'cafe' | 'laundry' | undefined>();
   const [reduceMotion, setReduceMotion] = useState(false);
   const screenProgress = useRef(new Animated.Value(0)).current;
   const firstAppearance = useRef(true);
   const activityRecords = useActivityAlbum();
-  const [familyOpen, setFamilyOpen] = useState(false);
   const [spritesReady, setSpritesReady] = useState(arePlayerSpritesPreloaded);
   // 준비 화면이 끝나고 게임 화면이 새로 붙을 때 페이드인을 다시 시작한다(휴대폰에서 투명하게 남는 문제).
   const gameReady = gamePlaying && spritesReady;
@@ -136,6 +142,16 @@ export function AppShell({
   const openQuest = async (uuid: string) => {
     try {
       const quest = await getQuestDetail(uuid);
+      // Mart and cafe are game simulations with no choice steps on the server; open the game instead.
+      const simulation = QUEST_SIMULATIONS[quest.code];
+      if (quest.steps.length === 0 && simulation) {
+        openGame(simulation);
+        return;
+      }
+      if (quest.steps.length === 0) {
+        Alert.alert('아직 준비 중인 연습이에요', '다른 연습을 먼저 해 볼까요?');
+        return;
+      }
       setSelectedQuest(quest);
       openPractice();
     } catch (error) {
@@ -178,6 +194,15 @@ export function AppShell({
   const celebration = celebrateLevel === null ? null
     : <LevelUpCelebration key={celebrateLevel} level={celebrateLevel} reduceMotion={reduceMotion} onDone={() => setCelebrateLevel(null)} />;
 
+  if (familyOpen) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
+        <FamilyScreen accessToken={accessToken} onBack={() => setFamilyOpen(false)} />
+        {celebration}
+      </SafeAreaView>
+    );
+  }
+
   if (settingsOpen) {
     return (
       <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
@@ -194,15 +219,6 @@ export function AppShell({
         <Animated.View style={[styles.body, animatedStyle]}>
           <QuestPracticeScreen
             accessToken={accessToken}
-  if (familyOpen) {
-    return (
-      <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
-        <FamilyScreen accessToken={accessToken} onBack={() => setFamilyOpen(false)} />
-        {celebration}
-      </SafeAreaView>
-    );
-  }
-
             aiVariationEnabled={aiVariation.enabled}
             onBack={closePractice}
             quest={selectedQuest}
@@ -253,6 +269,7 @@ export function AppShell({
 
   const screens = [
     <HomeScreen
+      userName={userName}
       error={questsError}
       key="home"
       loading={questsLoading}

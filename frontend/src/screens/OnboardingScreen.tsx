@@ -33,7 +33,7 @@ const BackgroundBlurTarget = createContext<RefObject<View | null> | undefined>(u
 export function OnboardingScreen({ active = true, initialStep = 'welcome', onEnter }: {
   active?: boolean;
   initialStep?: LoginStep;
-  onEnter: (accessToken?: string) => void;
+  onEnter: (accessToken?: string, userName?: string) => void;
 }) {
   const { height } = useWindowDimensions();
   const [step, setStep] = useState<LoginStep>(initialStep);
@@ -284,7 +284,7 @@ function WelcomeScreen({ compact, onEnter, onOpenCredentials }: { compact: boole
   );
 }
 
-function CredentialsScreen({ compact, onBack, onEnter, onOpenSignup }: { compact: boolean; onBack: () => void; onEnter: (accessToken?: string) => void; onOpenSignup: () => void }) {
+function CredentialsScreen({ compact, onBack, onEnter, onOpenSignup }: { compact: boolean; onBack: () => void; onEnter: (accessToken?: string, userName?: string) => void; onOpenSignup: () => void }) {
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -302,7 +302,7 @@ function CredentialsScreen({ compact, onBack, onEnter, onOpenSignup }: { compact
     setLoginError(null);
     try {
       const response = await login(id.trim(), password);
-      onEnter(response.accessToken);
+      onEnter(response.accessToken, response.name);
     } catch (error) {
       setLoginError(error instanceof Error ? error.message : '로그인하지 못했습니다.');
     } finally {
@@ -389,7 +389,7 @@ function CredentialsScreen({ compact, onBack, onEnter, onOpenSignup }: { compact
   );
 }
 
-function SignUpScreen({ onBack, onEnter }: { onBack: () => void; onEnter: (accessToken?: string) => void }) {
+function SignUpScreen({ onBack, onEnter }: { onBack: () => void; onEnter: (accessToken?: string, userName?: string) => void }) {
   const [loginId, setLoginId] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -431,7 +431,7 @@ function SignUpScreen({ onBack, onEnter }: { onBack: () => void; onEnter: (acces
         passwordConfirm,
       });
       const response = await login(normalizedEmail, password);
-      onEnter(response.accessToken);
+      onEnter(response.accessToken, response.name);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : '회원가입하지 못했어요.');
     } finally {

@@ -323,7 +323,7 @@ export function MarketShelfScene({ slots, stock, onCartVisibilityChange, cart, c
             accessibilityLabel="상품을 놓을 장바구니" style={[s.basketTarget, compactDock && s.basketTargetCompact, overBasket && s.basketTargetActive]}>
             <View style={[s.basketDrawing, compactDock && s.basketDrawingCompact]}><Ionicons color={overBasket ? '#FFFFFF' : '#527463'} name="basket" size={compactDock ? 34 : 42}/></View>
             <Pressable accessibilityRole="button" accessibilityLabel="진열대 장바구니 보기" disabled={dragActive} onPress={() => changeBasketVisibility(true)} style={s.basketCopy}>
-              <Text style={[s.basketTitle, compactDock && s.basketTitleCompact, overBasket && s.white]}>{overBasket ? '여기에 놓아요!' : basketExpanded ? `장바구니 · ${count}개` : '장바구니'}</Text>
+              <Text style={[s.basketTitle, compactDock && s.basketTitleCompact, overBasket && s.white]}>{overBasket ? '여기에 놓아요!' : count > 0 ? `장바구니 · ${count}개` : '장바구니'}</Text>
               <Text style={[s.basketSubtitle, overBasket && s.white]}>{dragged ? '상품을 아래로 끌어 놓아요' : compactDock ? '보기' : '담은 상품 보기'}</Text>
             </Pressable>
             <PressScale accessibilityLabel="진열대에서 매장으로 돌아가기" accessibilityRole="button" onPress={close} style={s.leave}>

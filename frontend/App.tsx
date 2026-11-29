@@ -43,6 +43,7 @@ export default function App() {
   const [activityPreviewOpen, setActivityPreviewOpen] = useState(true);
   const [entered, setEntered] = useState(false);
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string | null>(null);
   const aiVariation = useAiVariationSettings();
 
   // 퀘스트 정보 받아오기
@@ -117,10 +118,11 @@ export default function App() {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
   }, []);
 
-  const enterApp = (token?: string) => {
+  const enterApp = (token?: string, name?: string) => {
     if (entering.current) return;
     entering.current = true;
     setAccessToken(token ?? null);
+    setUserName(token && name?.trim() ? name.trim() : null);
     setEntered(true);
     if (reduceMotion) {
       entryProgress.setValue(1);
@@ -140,6 +142,7 @@ export default function App() {
   const logout = () => {
     entering.current = false;
     setAccessToken(null);
+    setUserName(null);
     setQuests([]);
     setEntered(false);
     setShowOnboarding(true);
@@ -170,6 +173,7 @@ export default function App() {
   const requiresMarketAgentLogin = marketAgentEnabled && !accessToken;
   const appContent = entered && !requiresMarketAgentLogin ? <AppShell
     accessToken={accessToken}
+    userName={userName}
     aiVariation={aiVariation}
     onLogout={logout}
     onRefreshQuests={() => {

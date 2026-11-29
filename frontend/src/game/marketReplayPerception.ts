@@ -59,13 +59,16 @@ function screenState(environment: MarketEnvironment, position: Point, point: Poi
   // The embedded shopping list covers the centre of the upper world. Do not read a sign through it.
   const hud = getMarketHudOcclusionRect(p);
   if (x >= hud.left && x <= hud.right && y >= hud.top && y <= hud.bottom) return 'covered';
-  // The bottom HUD action buttons cover the world behind them too.
-  const actions = getMarketHudActionsRect(p);
-  if (x >= actions.left && x <= actions.right && y >= actions.top && y <= actions.bottom) return 'covered';
   return 'visible';
 }
+/** A sign is readable only if it is on screen, outside the shopping list and outside the bottom HUD action buttons. */
 function visiblePoint(environment: MarketEnvironment, position: Point, point: Point, p: ReplayPresentation): boolean {
-  return screenState(environment, position, point, p) === 'visible';
+  if (screenState(environment, position, point, p) !== 'visible') return false;
+  const frame = getMarketWorldCameraFrame(position, p, environment.world);
+  const x = p.viewport.width / 2 + (point.x - frame.center.x) * p.zoom;
+  const y = p.viewport.height / 2 + (point.y - frame.center.y) * p.zoom;
+  const actions = getMarketHudActionsRect(p);
+  return !(x >= actions.left && x <= actions.right && y >= actions.top && y <= actions.bottom);
 }
 function marker(environment: MarketEnvironment, station: MarketEnvironment['stationDetails'][number]): Point {
   if (station.kind === 'shelf') {

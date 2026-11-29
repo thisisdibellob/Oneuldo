@@ -75,8 +75,8 @@ export function QuestPracticeScreen({
   if (!quest || quest.steps.length === 0) {
     return (
       <View style={styles.loadingRoot}>
-        <ActivityIndicator color={colors.mint} size="large" />
-        <Text style={styles.loadingText}>퀘스트 단계를 준비하고 있어요.</Text>
+        {quest ? null : <ActivityIndicator color={colors.mint} size="large" />}
+        <Text style={styles.loadingText}>{quest ? '이 연습은 아직 준비 중이에요.' : '퀘스트 단계를 준비하고 있어요.'}</Text>
         <PressScale accessibilityRole="button" onPress={onBack} style={styles.loadingBack}>
           <Text style={styles.buttonText}>목록으로 돌아가기</Text>
         </PressScale>
