@@ -47,7 +47,7 @@ export function createGuardianApi(baseUrl: string) {
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch(base + path, { method, headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: controller.signal });
-      if (response.status === 401) throw new ApiError(token ? '로그인 시간이 만료됐어요. 다시 로그인해 주세요.' : '이메일과 비밀번호를 확인해 주세요.', 401);
+      if (response.status === 401) throw new ApiError(token ? '로그인 시간이 만료됐어요. 다시 로그인해 주세요.' : '아이디(또는 이메일)와 비밀번호를 확인해 주세요.', 401);
       if (response.status === 403) throw new ApiError('이 자녀의 기록을 볼 권한이 없어요. 연결 상태를 확인해 주세요.', 403);
       if (response.status === 404 || response.status === 501) throw new ApiError('보호자 서비스 연결이 아직 준비되지 않았어요.', response.status);
       if (response.status === 409) throw new ApiError('이미 연결됐거나 사용할 수 없는 연결 코드예요.', 409);

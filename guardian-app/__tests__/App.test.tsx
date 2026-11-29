@@ -40,7 +40,7 @@ test('explicit demo linking, empty records and confirmation-based unlink work', 
 });
 test('real login failure stays at login and cannot reveal fictional results', async () => {
   const screen = render(<GuardianApp />);
-  fireEvent.changeText(screen.getByLabelText('보호자 이메일'), 'parent@example.com');
+  fireEvent.changeText(screen.getByLabelText('보호자 아이디 또는 이메일'), 'parent@example.com');
   fireEvent.changeText(screen.getByLabelText('보호자 비밀번호'), 'not-a-real-password');
   await act(async () => fireEvent.press(screen.getByRole('button', { name: '로그인' })));
   expect(screen.getByText(/서버 연결이 아직 준비되지/)).toBeTruthy();

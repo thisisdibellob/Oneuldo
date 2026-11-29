@@ -294,7 +294,7 @@ function CredentialsScreen({ compact, onBack, onEnter, onOpenSignup }: { compact
 
   const handleLogin = async () => {
     if (!id.trim() || !password) {
-      setLoginError('이메일과 비밀번호를 입력해 주세요.');
+      setLoginError('아이디(또는 이메일)와 비밀번호를 입력해 주세요.');
       return;
     }
 
@@ -326,13 +326,13 @@ function CredentialsScreen({ compact, onBack, onEnter, onOpenSignup }: { compact
         <GlassSurface radius={30} style={[styles.inputSurface, focused === 'id' && styles.inputSurfaceFocused]}>
           <Ionicons color={focused === 'id' ? colors.mint : '#929292'} name="person-outline" size={23} />
           <TextInput
-            accessibilityLabel="이메일"
+            accessibilityLabel="아이디 또는 이메일"
             autoCapitalize="none"
             autoCorrect={false}
             onBlur={() => setFocused(null)}
             onChangeText={setId}
             onFocus={() => setFocused('id')}
-            placeholder="이메일"
+            placeholder="아이디 또는 이메일"
             placeholderTextColor="#9A9A9A"
             returnKeyType="next"
             style={styles.input}

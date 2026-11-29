@@ -17,6 +17,8 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
 
     Optional<Member> findByEmail(String email);
 
+    Optional<Member> findByLoginId(String loginId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select member from Member member where member.id = :id")
     Optional<Member> findByIdForUpdate(@Param("id") UUID id);

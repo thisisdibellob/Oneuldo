@@ -25,12 +25,13 @@ public class AuthService {
     @Transactional
     public LoginResponse login(LoginRequest request) {
 
-        // 이메일 검증
-        String email = request.email()
+        // 아이디 또는 이메일 (가입 때와 같이 trim + 소문자로 저장되어 있다)
+        String identifier = request.email()
                 .trim()
                 .toLowerCase(Locale.ROOT);
 
-        Member member = memberRepository.findByEmail(email)
+        Member member = memberRepository.findByEmail(identifier)
+                .or(() -> memberRepository.findByLoginId(identifier))
                 .orElseThrow(InvalidCredentialsException::new);
 
         // 비밀번호 검증

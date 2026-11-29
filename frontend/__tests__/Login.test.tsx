@@ -58,7 +58,7 @@ jest.mock('react-native-safe-area-context', () => {
 describe('로그인 화면', () => {
   it('AI 전용 진입은 이메일 로그인 폼을 바로 표시한다', () => {
     const screen = render(<OnboardingScreen initialStep="credentials" onEnter={jest.fn()} />);
-    expect(screen.getByLabelText('이메일')).toBeTruthy();
+    expect(screen.getByLabelText('아이디 또는 이메일')).toBeTruthy();
     expect(screen.getByLabelText('비밀번호')).toBeTruthy();
     expect(screen.getByRole('button', { name: '시작하기' })).toBeTruthy();
   });
@@ -70,7 +70,7 @@ describe('로그인 화면', () => {
     await waitFor(() => expect(screen.getByText('로그인')).toBeTruthy());
     expect(screen.getByRole('button', { name: '로그인 첫 화면으로 돌아가기' })).toBeTruthy();
 
-    fireEvent.changeText(screen.getByLabelText('이메일'), 'child@example.com');
+    fireEvent.changeText(screen.getByLabelText('아이디 또는 이메일'), 'child@example.com');
     fireEvent.changeText(screen.getByLabelText('비밀번호'), 'onuldo-password');
     expect(screen.getByLabelText('비밀번호').props.secureTextEntry).toBe(true);
 
