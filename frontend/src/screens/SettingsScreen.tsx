@@ -74,7 +74,7 @@ export function SettingsScreen({ accessToken, onBack, onLogout }: {
   </Page>;
 }
 
-function Page({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
+export function Page({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
   return <View style={styles.root}>
     <View style={styles.header}>
       <PressScale accessibilityRole="button" accessibilityLabel="뒤로" hitSlop={10} onPress={onBack} style={styles.back}>
@@ -87,14 +87,14 @@ function Page({ title, onBack, children }: { title: string; onBack: () => void; 
   </View>;
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return <View style={styles.section}>
     <Text style={styles.sectionTitle}>{title}</Text>
     {children}
   </View>;
 }
 
-function Row({ icon, label, sublabel, value, right, chevron = false, onPress }: {
+export function Row({ icon, label, sublabel, value, right, chevron = false, onPress }: {
   icon?: keyof typeof Ionicons.glyphMap; label: string; sublabel?: string; value?: string;
   right?: ReactNode; chevron?: boolean; onPress?: () => void;
 }) {

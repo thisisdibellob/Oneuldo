@@ -24,6 +24,7 @@ import { ProfileScreen } from './ProfileScreen';
 import { QuestPracticeScreen } from './QuestPracticeScreen';
 import { QuestScreen } from './QuestScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { FamilyScreen } from './FamilyScreen';
 import { getQuestDetail, QuestDetail, QuestSummary } from '../api/quest';
 import { useActivityAlbum } from '../game/activityAlbum';
 import { syncUserProgress, useUserProgress } from '../progress/userProgress';
@@ -59,6 +60,7 @@ export function AppShell({
   const screenProgress = useRef(new Animated.Value(0)).current;
   const firstAppearance = useRef(true);
   const activityRecords = useActivityAlbum();
+  const [familyOpen, setFamilyOpen] = useState(false);
   const [spritesReady, setSpritesReady] = useState(arePlayerSpritesPreloaded);
   // 준비 화면이 끝나고 게임 화면이 새로 붙을 때 페이드인을 다시 시작한다(휴대폰에서 투명하게 남는 문제).
   const gameReady = gamePlaying && spritesReady;
@@ -192,6 +194,15 @@ export function AppShell({
         <Animated.View style={[styles.body, animatedStyle]}>
           <QuestPracticeScreen
             accessToken={accessToken}
+  if (familyOpen) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
+        <FamilyScreen accessToken={accessToken} onBack={() => setFamilyOpen(false)} />
+        {celebration}
+      </SafeAreaView>
+    );
+  }
+
             aiVariationEnabled={aiVariation.enabled}
             onBack={closePractice}
             quest={selectedQuest}
@@ -259,7 +270,7 @@ export function AppShell({
     />,
     <GameScreen key="game" onEnter={() => openGame()} />,
     <AbilityAnalysisScreen accessToken={accessToken} key="ability-analysis" />,
-    <ProfileScreen key="profile" onOpenSettings={() => setSettingsOpen(true)} />,
+    <ProfileScreen key="profile" onOpenSettings={() => setSettingsOpen(true)} onOpenFamily={() => setFamilyOpen(true)} />,
   ];
 
   return (

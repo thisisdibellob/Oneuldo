@@ -40,7 +40,7 @@ const menus = [
 const PROFILE_AVATAR_SCALE = 1.1;
 const ACTIVE_MENUS = new Set(['설정', '가족']);
 
-export function ProfileScreen({ onOpenSettings }: { onOpenSettings?: () => void } = {}) {
+export function ProfileScreen({ onOpenSettings, onOpenFamily }: { onOpenSettings?: () => void; onOpenFamily?: () => void } = {}) {
   const { height, width } = useWindowDimensions();
   const expandedY = 168;
   const collapsedY = Math.max(430, height * 0.57);
@@ -169,13 +169,13 @@ export function ProfileScreen({ onOpenSettings }: { onOpenSettings?: () => void 
               <Image resizeMode="contain" source={menu.icon} style={styles.menuIcon} />
               <Text style={styles.menuLabel}>{menu.label}</Text>
             </>;
-            // 설정·가족만 쓸 수 있다. 나머지는 흐리게 두고 눌러도 반응하지 않는다(가족 화면은 나중에 채운다).
+            // 설정·가족만 쓸 수 있다. 나머지는 흐리게 두고 눌러도 반응하지 않는다.
             if (!ACTIVE_MENUS.has(menu.label)) {
               return <View accessibilityLabel={`${menu.label}, 준비 중`} accessibilityState={{ disabled: true }} key={menu.label}
                 style={[styles.menu, styles.menuDisabled]}>{content}</View>;
             }
             return <PressScale accessibilityRole="button" accessibilityLabel={menu.label} key={menu.label}
-              onPress={menu.label === '설정' ? onOpenSettings : undefined} style={styles.menu}>{content}</PressScale>;
+              onPress={menu.label === '설정' ? onOpenSettings : menu.label === '가족' ? onOpenFamily : undefined} style={styles.menu}>{content}</PressScale>;
           })}
         </View>
         <View style={styles.pageDots}>
