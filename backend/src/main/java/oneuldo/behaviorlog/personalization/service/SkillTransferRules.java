@@ -54,6 +54,83 @@ public final class SkillTransferRules {
     }
 
     /**
+     * Goals of the latest played task (raw analysis input tree: sessions/events) whose submitted checkout held exactly
+     * the asked purchase count and no other size/pack of the same item. Recorded cart facts only, not a mastery verdict.
+     */
+    public static List<String> exactGoalsOfLatestInput(JsonNode input) {
+        if (input == null) return List.of();
+        JsonNode mission = null, cart = null;
+        for (var session : input.path("sessions")) {
+            JsonNode sessionMission = null, sessionCart = null;
+            for (var event : session.path("events")) {
+                var content = event.path("payload").path("marketContent");
+                if (content.path("sceneSnapshot").path("mission").isObject()) sessionMission = content.path("sceneSnapshot").path("mission");
+                if ("SHOP.CHECKOUT_SUBMITTED".equals(event.path("action").path("eventCode").asString()) && content.path("cart").isObject())
+                    sessionCart = content.path("cart");
+            }
+            if (sessionMission != null) { mission = sessionMission; cart = sessionCart; }
+        }
+        return exactGoals(mission, cart);
+    }
+
+    /** Product IDs on the shelves of the latest played scene (raw analysis input tree). */
+    public static List<String> latestSceneProductIds(JsonNode input) {
+        if (input == null) return List.of();
+        var ids = new ArrayList<String>();
+        for (var session : input.path("sessions")) {
+            var sessionIds = new ArrayList<String>();
+            for (var event : session.path("events"))
+                for (var product : event.path("payload").path("marketContent").path("sceneSnapshot").path("products"))
+                    if (product.hasNonNull("id") && !sessionIds.contains(product.path("id").asString())) sessionIds.add(product.path("id").asString());
+            if (!sessionIds.isEmpty()) { ids.clear(); ids.addAll(sessionIds); }
+        }
+        return List.copyOf(ids);
+    }
+
+    /** Readable context for a planning prompt; ruleText states how the plan must use it. */
+    public static tools.jackson.databind.node.ObjectNode exactGoalContext(tools.jackson.databind.ObjectMapper mapper, List<String> goals,
+            List<String> sceneProductIds, String ruleText) {
+        var result = mapper.createObjectNode();
+        var items = result.putArray("products");
+        var blocked = new LinkedHashSet<String>();
+        for (var id : goals) {
+            var p = MarketQuestCatalog.require(id);
+            var family = familyOf(id).orElse(List.of(id));blocked.addAll(family);
+            items.addObject().put("productId", id).put("name", p.name()).put("detail", p.detail())
+                    .set("sameItemOtherSizes", mapper.valueToTree(family));
+        }
+        // Readable names of the other products shelved in the same scene: the plan may name any of them.
+        var others = result.putArray("otherSceneProducts");
+        for (var id : sceneProductIds) {
+            if (blocked.contains(id) || PRODUCT_IDS.stream().noneMatch(id::equals)) continue;
+            var p = MarketQuestCatalog.require(id);
+            others.addObject().put("productId", id).put("name", p.name()).put("detail", p.detail()).put("salesUnit", p.salesUnit());
+        }
+        result.put("rule", ruleText);
+        return result;
+    }
+
+    private static List<String> exactGoals(JsonNode mission, JsonNode cart) {
+        if (mission == null || cart == null) return List.of();
+        var solved = new ArrayList<String>();
+        for (var objective : mission.path("objectives")) {
+            String target = objective.path("productId").asString("");
+            if (PRODUCT_IDS.stream().noneMatch(target::equals)) continue;
+            var accepted = new ArrayList<String>();
+            for (var id : objective.path("acceptedProductIds")) accepted.add(id.asString());
+            if (accepted.isEmpty()) accepted.add(target);
+            var family = new LinkedHashSet<>(accepted);
+            familyOf(target).ifPresent(family::addAll);
+            int held = 0;
+            for (var id : accepted) held += cart.path(id).asInt(0);
+            boolean otherVariant = family.stream().anyMatch(id -> !accepted.contains(id) && cart.path(id).asInt(0) > 0);
+            if (held == objective.path("quantity").asInt(-1) && !otherVariant) solved.add(target);
+        }
+        return List.copyOf(solved);
+    }
+    private static final List<String> PRODUCT_IDS = MarketQuestCatalog.PRODUCTS.stream().map(MarketQuestCatalog.Product::id).toList();
+
+    /**
      * Families missed in a recorded play and not bought correctly in any later play.
      * Reads only recordedPractice task objectives and checkout carts.
      */

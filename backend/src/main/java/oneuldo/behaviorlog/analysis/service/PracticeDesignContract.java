@@ -18,6 +18,10 @@ public final class PracticeDesignContract {
         미선택과 수량 도달 후 유지 실패를 구분하고 부분 수행·반증 보존. 해석은 관찰과 목표의 관계;
         근거 없는 원인 후보 금지. 원인 미확인은 uncertainties에서 한 번만 설명.
         """;
+    public static final String EXACT_GOALS_FIELD = "recordedExactGoals";
+    public static final String EXACT_GOALS_RULE = "가장 최근 플레이의 제출 장바구니가 이 목표 상품을 이름·규격·구매 수량까지 정확히 담았다는 원본 사실이다. "
+        + "다음 practicePlan.goal에는 이 상품과 sameItemOtherSizes의 상품을 넣지 않고, otherSceneProducts 중 다른 상품의 이름·규격·수량으로 정한다. "
+        + "이는 연습 상품 교체 규칙이며 숙달·능력 판정이 아니고 난이도를 자동으로 올리지 않는다. 품목 수·지원 수준은 따로 근거로 정한다.";
     private PracticeDesignContract() {}
 
     public static void attach(ObjectMapper m, ObjectNode target, JsonNode original) {
@@ -26,6 +30,8 @@ public final class PracticeDesignContract {
             target.set("recordedProductSpecificationConflicts",m.valueToTree(conflicts));
             target.put("recordedConflictRule","원본 안내 문구와 같은 catalogVersion의 실제 목표 SKU 규격이 충돌한다. 양쪽 원문을 보존하고 분석 요약/한계에 불일치를 명시한다. 이 모순이 미선택을 유발했다고 추측하지 않는다. 다음 안내에는 실제 선택한 SKU 규격을 사용한다.");
         }
+        var exact=oneuldo.behaviorlog.personalization.service.SkillTransferRules.exactGoalsOfLatestInput(original);
+        if(!exact.isEmpty())target.set(EXACT_GOALS_FIELD,oneuldo.behaviorlog.personalization.service.SkillTransferRules.exactGoalContext(m,exact,oneuldo.behaviorlog.personalization.service.SkillTransferRules.latestSceneProductIds(original),EXACT_GOALS_RULE));
         var products=m.createArrayNode();collect(m,original,"",products,new HashSet<>());
         if(products.isEmpty())return;
         // This is an additional readable view, not the full catalog. All original catalog
@@ -78,6 +84,7 @@ public final class PracticeDesignContract {
         source.path("catalogProductCategories").path("products").forEach(choices::add);
         source.path("matchingContentCatalog").path("products").forEach(choices::add);
         source.path("currentProductSources").forEach(choices::add);
+        source.path(EXACT_GOALS_FIELD).path("otherSceneProducts").forEach(choices::add);
         var named=namedProducts(goal,choices);
         var issues=new ArrayList<GroundedPracticeContract.Violation>();
         var ledger=source.path(SessionSourceLedger.FIELD);

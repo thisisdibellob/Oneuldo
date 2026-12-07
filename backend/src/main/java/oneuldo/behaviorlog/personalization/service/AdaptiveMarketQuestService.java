@@ -66,6 +66,10 @@ public class AdaptiveMarketQuestService {
             if(!(parent instanceof ObjectNode object)||outputSchema.at(path).isMissingNode())throw AdaptiveQuestContract.problem(path,"UNSUPPORTED_MANUAL_LOCK");
             object.set(path.substring(split+1),locked.get(path));
         }
+        // A user-locked goal list wins over product rotation.
+        boolean goalsLocked=false;for(String path:locked.propertyNames())if(path.startsWith("/objectives"))goalsLocked=true;
+        final List<String> solved=goalsLocked?List.of():AdaptiveQuestProgression.solvedGoalProducts(mapper,snapshot.getInputData());
+        if(!solved.isEmpty())((ObjectNode)source.path("progressionContext")).set("solvedGoals",AdaptiveQuestProgression.solvedGoalContext(mapper,solved));
         source.set("outputSchema",outputSchema);
         source.put("requiredDifficulty",rec.recommendedDifficulty());source.put("requiredItemCount",rec.adjustments().itemCount());
         String key=oneuldo.ai.service.AiRequestFingerprint.of(mapper,member,modelIdentity,VERSION,source,2600,0.2,GENERATION_SYSTEM,DELIVERY_CONSISTENCY,OBSERVATION_SYSTEM,reviewSystem(),REPAIR_SYSTEM,"adaptive-depth-observation-v6-existing-synthesis",SharedSourceObservations.VERSION,
@@ -226,12 +230,14 @@ public class AdaptiveMarketQuestService {
                     AdaptiveQuestDeliveryText.requireValid(mapper,evidence,candidate);
                     AdaptiveQuestProgression.rejectExactRepeat(mapper,evidence,candidate);
                     AdaptiveQuestProgression.requirePlannedVariety(prior.path("practicePlan"),evidence,candidate);
+                    AdaptiveQuestProgression.requireSolvedGoalsReplaced(solved,candidate);
                 } catch(RuntimeException invalid) {
                     var found=new ArrayList<Map<String,Object>>();found.add(details(invalid));
                     found.addAll(contract.independentSettingIssues(candidate==null?mapper.nullNode():candidate));
                     if(candidate!=null&&candidate.isObject()){
                         try{AdaptiveQuestProgression.rejectExactRepeat(mapper,evidence,candidate);}catch(MarketQuestValidationException problem){found.add(details(problem));}
                         try{AdaptiveQuestProgression.requirePlannedVariety(prior.path("practicePlan"),evidence,candidate);}catch(MarketQuestValidationException problem){found.add(details(problem));}
+                        try{AdaptiveQuestProgression.requireSolvedGoalsReplaced(solved,candidate);}catch(MarketQuestValidationException problem){found.add(details(problem));}
                     }
                     if(candidate!=null&&candidate.isObject()){
                         for(String path:locked.propertyNames())if(!candidate.at(path).equals(locked.get(path)))found.add(Map.of("path",path,"code","MANUAL_SETTING_LOCKED","requiredValue",locked.get(path)));

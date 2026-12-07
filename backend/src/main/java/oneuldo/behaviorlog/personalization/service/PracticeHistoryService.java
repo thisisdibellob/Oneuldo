@@ -68,11 +68,17 @@ public class PracticeHistoryService {
 
     /** Current-session literal SKU conditions, without extra behavioral citation permissions. */
     @Transactional(readOnly = true)
+    /** The analysed session's raw input as {sessions:[that session]}; empty sessions when the snapshot is unavailable. */
+    public ObjectNode currentSessionSource(UUID member,UUID dataset,UUID session) {
+        var selected=mapper.createObjectNode();var sessions=selected.putArray("sessions");
+        var snapshot=snapshots.findByIdAndMemberId(dataset,member);if(snapshot.isEmpty())return selected;
+        var raw=mapper.valueToTree(BehaviorAnalysisInputResponse.from(snapshot.get()).input());
+        for(var row:raw.path("sessions"))if(session.toString().equals(row.path("sessionId").asString()))sessions.add(row);
+        return selected;
+    }
     public ArrayNode currentProductSources(UUID member,UUID dataset,UUID session) {
         var snapshot=snapshots.findByIdAndMemberId(dataset,member);if(snapshot.isEmpty())return mapper.createArrayNode();
-        var raw=mapper.valueToTree(BehaviorAnalysisInputResponse.from(snapshot.get()).input());
-        var selected=mapper.createObjectNode();var sessions=selected.putArray("sessions");
-        for(var row:raw.path("sessions"))if(session.toString().equals(row.path("sessionId").asString()))sessions.add(row);
+        var selected=currentSessionSource(member,dataset,session);
         var view=mapper.createObjectNode();oneuldo.behaviorlog.analysis.service.PracticeDesignContract.attach(mapper,view,selected);
         return view.path("practiceProductSources").isArray()?(ArrayNode)view.path("practiceProductSources"):mapper.createArrayNode();
     }

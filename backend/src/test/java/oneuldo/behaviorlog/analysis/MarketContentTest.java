@@ -32,7 +32,7 @@ class MarketContentTest {
 
     @Test
     void S02는_초록사과도_허용하고_미구현_시나리오는_선택할_수_없다() {
-        assertThat(MarketQuestCatalog.ENABLED_SCENARIOS).extracting(MarketQuestCatalog.Scenario::id).containsExactly("S01", "S02");
+        assertThat(MarketQuestCatalog.ENABLED_SCENARIOS).extracting(MarketQuestCatalog.Scenario::id).containsExactly("S01", "S02", "S03", "S05", "S06", "S07", "S11", "S12", "S13");
         assertThat(MarketQuestCatalog.requireScenario("S02").objectives().getFirst().acceptedProductIds())
                 .containsExactlyInAnyOrder("apple", "apple-green");
         assertThat(MarketQuestCatalog.requireScenario("S01").objectives().getFirst().acceptedProductIds()).containsExactly("milk");

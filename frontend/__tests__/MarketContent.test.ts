@@ -20,9 +20,9 @@ it('60개 상품·15개씩의 분류를 로딩하고 화면 가격과 구매 단
   expect(getMarketCartTotal({ milk: 1, banana: 1 })).toBe(5800);
 });
 
-it('16개 정의 중 S01/S02만 실행하고 원문 예산과 조건을 보존한다', () => {
+it('16개 정의 중 현재 매장·판정으로 실행 가능한 9개만 켜고 원문 예산과 조건을 보존한다', () => {
   expect(marketScenarioDefinitions).toHaveLength(16);
-  expect(enabledMarketScenarios.map((s) => s.id)).toEqual(['S01', 'S02']);
+  expect(enabledMarketScenarios.map((s) => s.id)).toEqual(['S01', 'S02', 'S03', 'S05', 'S06', 'S07', 'S11', 'S12', 'S13']);
   expect(buildMarketScenarioMission('S01')).toMatchObject({ budget: 7000, scenarioId: 'S01', catalogVersion: MARKET_CATALOG_VERSION });
   expect(buildMarketScenarioMission('S02')).toMatchObject({ budget: 4000, objectives: [
     { productId: 'apple', quantity: 2, acceptedProductIds: ['apple', 'apple-green'] },
@@ -33,7 +33,7 @@ it('16개 정의 중 S01/S02만 실행하고 원문 예산과 조건을 보존�
 
 it('첫 관찰 플레이는 실행 가능한 시나리오 중 하나를 자동 선택한다', () => {
   expect(buildRandomMarketScenarioMission(() => 0).scenarioId).toBe('S01');
-  expect(buildRandomMarketScenarioMission(() => 0.999999).scenarioId).toBe('S02');
+  expect(buildRandomMarketScenarioMission(() => 0.999999).scenarioId).toBe('S13');
 });
 
 it('초록 사과를 목록 수량에 포함하고 작은 우유를 900mL로 취급하지 않는다', () => {

@@ -60,6 +60,12 @@ public class AiUserProfileService {
         if(outcomeSources==null)outcomeSources=mapper.createArrayNode();
         var logical=(tools.jackson.databind.node.ObjectNode)mapper.readTree(prompts.withPracticeHistory(prompts.userPrompt(previous,current,sources),rawHistory));
         logical.set("historyOutcomeSources",outcomeSources);
+        var currentSource=history.currentSessionSource(memberId,current.datasetId(),sessionId);
+        var exactGoals=oneuldo.behaviorlog.personalization.service.SkillTransferRules.exactGoalsOfLatestInput(currentSource);
+        if(!exactGoals.isEmpty())logical.set(oneuldo.behaviorlog.analysis.service.PracticeDesignContract.EXACT_GOALS_FIELD,
+                oneuldo.behaviorlog.personalization.service.SkillTransferRules.exactGoalContext(mapper,exactGoals,
+                        oneuldo.behaviorlog.personalization.service.SkillTransferRules.latestSceneProductIds(currentSource),
+                        oneuldo.behaviorlog.analysis.service.PracticeDesignContract.EXACT_GOALS_RULE+" 이 규칙은 동일 과제 허용 문장보다 우선한다."));
         var productSources=history.currentProductSources(memberId,current.datasetId(),sessionId);
         if(productSources!=null&&!productSources.isEmpty()) {
             logical.set("currentProductSources",productSources);

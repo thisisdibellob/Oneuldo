@@ -2,6 +2,7 @@ package oneuldo.behaviorlog.personalization.service;
 
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.*;
@@ -85,5 +86,67 @@ class AdaptiveQuestProgressionTest {
             var next=(ObjectNode)mapper.readTree(java.nio.file.Files.readString(base.resolve(ids.get(n)).resolve("scene.json"))).path("mission");
             assertThatThrownBy(()->AdaptiveQuestProgression.rejectExactRepeat(mapper,evidence(previous),next)).isInstanceOf(MarketQuestValidationException.class);
         }
+    }
+
+    // Latest play facts only: a checkout that held exactly the goal rotates that item out of the next task.
+    oneuldo.behaviorlog.analysis.domain.BehaviorAnalysisInput played(String... sessions){
+        var root=mapper.createObjectNode().put("schemaVersion","t").put("sessionCount",sessions.length).put("eventCount",0);
+        var list=root.putArray("sessions");
+        for(String json:sessions)list.add(mapper.readTree(json));
+        return mapper.treeToValue(root,oneuldo.behaviorlog.analysis.domain.BehaviorAnalysisInput.class);
+    }
+    String session(String objectives,String cart){
+        String start="{\"sequence\":1,\"elapsedFromSessionStartMs\":0,\"action\":{\"eventCode\":\"SHOP.SESSION_STARTED\"},\"payload\":{\"type\":\"SHOPPING\",\"marketContent\":{\"sceneSnapshot\":{\"mission\":{\"objectives\":"+objectives+"}}}}}";
+        String submit=cart==null?"":",{\"sequence\":2,\"elapsedFromSessionStartMs\":1000,\"action\":{\"eventCode\":\"SHOP.CHECKOUT_SUBMITTED\"},\"payload\":{\"type\":\"SHOPPING\",\"marketContent\":{\"cart\":"+cart+"}}}";
+        return "{\"sessionId\":\""+UUID.randomUUID()+"\",\"events\":["+start+submit+"]}";
+    }
+    ObjectNode goals(String... ids){var c=mapper.createObjectNode();var a=c.putArray("objectives");for(String id:ids)a.addObject().put("productId",id).put("quantity",1);return c;}
+    static final String MILK_BANANA="[{\"productId\":\"milk\",\"quantity\":1},{\"productId\":\"banana\",\"quantity\":1}]";
+
+    @Test void exactly_bought_goals_must_be_replaced_including_other_sizes_of_the_same_item(){
+        var solved=AdaptiveQuestProgression.solvedGoalProducts(mapper,played(session(MILK_BANANA,"{\"milk\":1,\"banana\":1}")));
+        assertThat(solved).containsExactly("milk","banana");
+        assertThatThrownBy(()->AdaptiveQuestProgression.requireSolvedGoalsReplaced(solved,goals("milk-small","apple")))
+            .isInstanceOf(MarketQuestValidationException.class)
+            .satisfies(e->assertThat(((MarketQuestValidationException)e).details()).containsEntry("code","SOLVED_GOAL_NOT_REPLACED").containsEntry("repeatedProductIds",List.of("milk-small")));
+        assertThatThrownBy(()->AdaptiveQuestProgression.requireSolvedGoalsReplaced(solved,goals("water","banana-single"))).isInstanceOf(MarketQuestValidationException.class);
+        AdaptiveQuestProgression.requireSolvedGoalsReplaced(solved,goals("water","apple"));
+        var context=AdaptiveQuestProgression.solvedGoalContext(mapper,solved);
+        assertThat(context.path("products").get(0).path("sameItemOtherSizes").toString()).contains("milk-small","milk-large");
+        assertThat(context.path("rule").asString()).contains("not a mastery");
+    }
+    @Test void wrong_size_wrong_count_or_an_extra_size_keeps_that_goal_available(){
+        assertThat(AdaptiveQuestProgression.solvedGoalProducts(mapper,played(session(MILK_BANANA,"{\"milk-small\":1,\"banana\":1}")))).containsExactly("banana");
+        assertThat(AdaptiveQuestProgression.solvedGoalProducts(mapper,played(session(MILK_BANANA,"{\"milk\":2,\"banana\":1}")))).containsExactly("banana");
+        assertThat(AdaptiveQuestProgression.solvedGoalProducts(mapper,played(session(MILK_BANANA,"{\"milk\":1,\"milk-small\":1,\"banana\":1}")))).containsExactly("banana");
+    }
+    @Test void only_the_latest_played_task_counts_and_an_unsubmitted_play_rotates_nothing(){
+        assertThat(AdaptiveQuestProgression.solvedGoalProducts(mapper,played(session(MILK_BANANA,"{\"milk\":1,\"banana\":1}"),session(MILK_BANANA,null)))).isEmpty();
+        AdaptiveQuestProgression.requireSolvedGoalsReplaced(List.of(),goals("milk","banana"));
+    }
+    @Test void an_accepted_alternative_counts_toward_the_goal(){
+        String apples="[{\"productId\":\"apple\",\"quantity\":2,\"acceptedProductIds\":[\"apple\",\"apple-green\"]}]";
+        assertThat(AdaptiveQuestProgression.solvedGoalProducts(mapper,played(session(apples,"{\"apple-green\":2}")))).containsExactly("apple");
+    }
+
+    @Test void analysis_and_profile_plans_see_exact_goals_and_may_name_other_scene_products(){
+        String scene="{\"sequence\":1,\"elapsedFromSessionStartMs\":0,\"action\":{\"eventCode\":\"SHOP.SESSION_STARTED\"},\"payload\":{\"type\":\"SHOPPING\",\"marketContent\":{\"sceneSnapshot\":{\"mission\":{\"objectives\":"+MILK_BANANA+"},\"products\":[{\"id\":\"milk\"},{\"id\":\"milk-small\"},{\"id\":\"banana\"},{\"id\":\"eggs\"},{\"id\":\"water\"}]}}}}";
+        String submit="{\"sequence\":2,\"elapsedFromSessionStartMs\":1000,\"action\":{\"eventCode\":\"SHOP.CHECKOUT_SUBMITTED\"},\"payload\":{\"type\":\"SHOPPING\",\"marketContent\":{\"cart\":{\"milk\":1,\"banana\":1}}}}";
+        JsonNode input=mapper.valueToTree(played("{\"sessionId\":\""+UUID.randomUUID()+"\",\"events\":["+scene+","+submit+"]}"));
+        assertThat(SkillTransferRules.exactGoalsOfLatestInput(input)).containsExactly("milk","banana");
+        assertThat(SkillTransferRules.latestSceneProductIds(input)).containsExactly("milk","milk-small","banana","eggs","water");
+        var source=mapper.createObjectNode();
+        oneuldo.behaviorlog.analysis.service.PracticeDesignContract.attach(mapper,source,input);
+        var context=source.path(oneuldo.behaviorlog.analysis.service.PracticeDesignContract.EXACT_GOALS_FIELD);
+        assertThat(context.path("otherSceneProducts").findValuesAsString("productId")).containsExactly("eggs","water");
+        assertThat(context.path("rule").asString()).contains("숙달·능력 판정이 아니");
+        source.put(oneuldo.behaviorlog.analysis.service.PracticeDesignContract.FIELD,oneuldo.behaviorlog.analysis.service.PracticeDesignContract.VERSION);
+        source.remove("practiceProductSources");
+        var analysis=mapper.createObjectNode();analysis.putObject("practicePlan").put("goal","달걀 1팩과 생수 1병을 담아 제출한다").put("itemCount",2)
+            .put("rationale","변경: 우유·바나나→달걀·생수 안내: 냉장 식품 매대를 열어 달걀을 고르고 음료 매대를 열어 생수를 담은 뒤 장바구니를 확인합니다. 달성: 달걀 1팩과 생수 1병 제출 확인: 매대 선택 확인");
+        var codes=oneuldo.behaviorlog.analysis.service.PracticeDesignContract.inspect(analysis,source).stream().map(v->v.code()).toList();
+        assertThat(codes).doesNotContain("CONCRETE_PRODUCT_QUANTITY_REQUIRED");
+        source.remove(oneuldo.behaviorlog.analysis.service.PracticeDesignContract.EXACT_GOALS_FIELD);
+        assertThat(oneuldo.behaviorlog.analysis.service.PracticeDesignContract.inspect(analysis,source).stream().map(v->v.code()).toList()).contains("CONCRETE_PRODUCT_QUANTITY_REQUIRED");
     }
 }

@@ -21,7 +21,7 @@ it('AI missions keep their recorded purchase requirements without implicit stock
   for (const target of mission.objectives) expect(session.stock[target.productId]).toBeGreaterThanOrEqual(target.quantity);
 });
 
-it.each(['S01','S02'])('%s seed 반복 시 동일한 24개 슬롯과 목표·허용 대안을 보존한다', id => {
+it.each(['S01','S02','S03','S05','S06','S07','S11','S12','S13'])('%s seed 반복 시 동일한 24개 슬롯과 목표·허용 대안을 보존한다', id => {
   for (let seed = 0; seed < 50; seed++) {
     const mission = buildMarketScenarioMission(id);
     const a = createMarketScene(mission, seed, 'same');

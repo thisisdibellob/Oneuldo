@@ -1,7 +1,7 @@
 {
   "version": "market-runtime-phase2-v1",
   "catalogVersion": "oneuldo-shopping-content-2026-09-04-v2",
-  "enabledScenarioIds": ["S01", "S02"],
+  "enabledScenarioIds": ["S01", "S02", "S03", "S05", "S06", "S07", "S11", "S12", "S13"],
   "customScenarioId": "CUSTOM",
   "initialStockPerSku": 5,
   "stockNote": "2페이즈의 세션별 가상 초기 재고. 패키지의 실제 재고 데이터가 아니며 실제 재고와 무관하다.",

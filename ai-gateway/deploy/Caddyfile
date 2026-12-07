@@ -2,7 +2,7 @@ bluem.myvnc.com {
     request_body {
         max_size 128KB
     }
-    @api path /api/chat /api/tags /healthz
+    @api path /api/chat /api/tags /api/limits /healthz
     handle @api {
         reverse_proxy 127.0.0.1:8081 {
             transport http {

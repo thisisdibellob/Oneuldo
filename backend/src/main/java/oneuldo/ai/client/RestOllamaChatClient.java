@@ -60,17 +60,32 @@ public class RestOllamaChatClient implements GroqChatClient {
     @Override public boolean supportsCitationPoolSchemas(){return capabilities().citationPoolSchemas();}
     private volatile Capabilities capabilities;
     private volatile long capabilitiesUntil;
+    /** Last capabilities the gateway actually reported; a slow or dropped probe must not downgrade the review format. */
+    private volatile Capabilities reported;
+    static final java.time.Duration PROBE_CONNECT_TIMEOUT=java.time.Duration.ofSeconds(20);
+    static final java.time.Duration PROBE_READ_TIMEOUT=java.time.Duration.ofSeconds(10);
+    /** Test hook: force the next capability read to probe the gateway again. */
+    synchronized void expireCapabilities() { capabilitiesUntil = 0; }
     private synchronized Capabilities capabilities() {
         if(capabilities!=null&&System.nanoTime()<capabilitiesUntil)return capabilities;
         Capabilities value=new Capabilities(false,false,false,false,false,false,1);
+        boolean probed=false;
         try {
-            var f=new org.springframework.http.client.JdkClientHttpRequestFactory(java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(5)).build());
-            f.setReadTimeout(java.time.Duration.ofSeconds(5));
+            var f=new org.springframework.http.client.JdkClientHttpRequestFactory(java.net.http.HttpClient.newBuilder().connectTimeout(PROBE_CONNECT_TIMEOUT).build());
+            f.setReadTimeout(PROBE_READ_TIMEOUT);
             var r=restClient.mutate().requestFactory(f).build().get().uri("/api/limits")
                 .headers(h->{if(!properties.apiKey().isBlank())h.setBearerAuth(properties.apiKey());}).retrieve().body(java.util.Map.class);
             if(r!=null)value=new Capabilities(Boolean.TRUE.equals(r.get("sourceBoundSchemas")),Boolean.TRUE.equals(r.get("compactSourceSchemas")),Boolean.TRUE.equals(r.get("citationPoolSchemas")),Boolean.TRUE.equals(r.get("groundedTextPatchSchemas"))&&((Number)r.getOrDefault("groundedTextPatchSchemaVersion",1)).intValue()>=2,Boolean.TRUE.equals(r.get("groundedTextPatchSchemas"))&&((Number)r.getOrDefault("groundedTextPatchSchemaVersion",1)).intValue()>=3,Boolean.TRUE.equals(r.get("concretePracticeSchemas"))&&((Number)r.getOrDefault("concretePracticeSchemaVersion",0)).intValue()>=2,Math.max(1,Math.min(2,Math.min(((Number)r.getOrDefault("parallelism",1)).intValue(),((Number)r.getOrDefault("maxPerKey",1)).intValue()))));
-        }catch(RuntimeException unavailable){log.info("Gateway capabilities unavailable; retaining single-call fixed-schema compatibility");}
-        capabilities=value;capabilitiesUntil=System.nanoTime()+java.time.Duration.ofMinutes(1).toNanos();return value;
+            probed=r!=null;
+        }catch(RuntimeException unavailable){
+            if(reported!=null){
+                log.warn("Gateway capabilities probe failed ({}); keeping last reported capabilities",unavailable.getClass().getSimpleName());
+                capabilities=reported;capabilitiesUntil=System.nanoTime()+java.time.Duration.ofMinutes(1).toNanos();return reported;
+            }
+            log.warn("Gateway capabilities unavailable ({}); retaining single-call fixed-schema compatibility",unavailable.getClass().getSimpleName());
+        }
+        if(probed)reported=value;
+        capabilities=value;capabilitiesUntil=System.nanoTime()+java.time.Duration.ofMinutes(probed?10:1).toNanos();return value;
     }
     public record Timing(String requestId,long queueMs,long httpMs,Long loadNs,Long promptNs,Long outputNs,Integer cachedPromptTokens) {}
     private final ThreadLocal<Timing> lastTiming=new ThreadLocal<>();

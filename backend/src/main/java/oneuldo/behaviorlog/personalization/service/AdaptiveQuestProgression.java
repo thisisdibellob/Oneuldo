@@ -80,6 +80,43 @@ final class AdaptiveQuestProgression {
             throw AdaptiveQuestContract.problem("/objectives", "CATEGORY_VARIETY_NOT_IMPLEMENTED");
     }
 
+    /**
+     * Goals of the latest played task whose recorded checkout held exactly the asked purchase count and
+     * no other size/pack of the same item. Recorded cart facts only: a product-rotation trigger, not a mastery verdict.
+     * Empty when the latest task has no submitted checkout.
+     */
+    static List<String> solvedGoalProducts(ObjectMapper mapper, oneuldo.behaviorlog.analysis.domain.BehaviorAnalysisInput input) {
+        return SkillTransferRules.exactGoalsOfLatestInput(mapper.valueToTree(input));
+    }
+
+    /** Context for generation: which goals the latest checkout already held exactly, so new goals use other products. */
+    static ObjectNode solvedGoalContext(ObjectMapper mapper, List<String> solved) {
+        var result = mapper.createObjectNode();
+        var items = result.putArray("products");
+        for (var id : solved) {
+            items.addObject().put("productId", id)
+                    .set("sameItemOtherSizes", mapper.valueToTree(SkillTransferRules.familyOf(id).orElse(List.of(id))));
+        }
+        result.put("rule", "Latest checkout held these goals exactly. New objectives must avoid these productIds and their sameItemOtherSizes. Item rotation only, not a mastery verdict.");
+        return result;
+    }
+
+    static void requireSolvedGoalsReplaced(List<String> solved, JsonNode candidate) {
+        if (solved.isEmpty()) return;
+        var blocked = new LinkedHashSet<String>();
+        for (var id : solved) blocked.addAll(SkillTransferRules.familyOf(id).orElse(List.of(id)));
+        var repeated = new ArrayList<String>();
+        for (var item : candidate.path("objectives")) {
+            String id = item.path("productId").asString();
+            if (blocked.contains(id)) repeated.add(id);
+        }
+        if (!repeated.isEmpty())
+            throw new MarketQuestValidationException("적응형 과제 설정", Map.of("code", "SOLVED_GOAL_NOT_REPLACED", "path", "/objectives",
+                    "repeatedProductIds", repeated, "blockedProductIds", List.copyOf(blocked),
+                    "explanation", "직전 기록에서 정확히 산 목표 상품(같은 상품의 다른 규격 포함)을 다시 넣었습니다. "
+                            + "source.progressionContext.solvedGoals의 상품 대신 다른 상품을 목표로 고르고, 제목·안내·요약 문장도 새 상품에 맞추세요."));
+    }
+
     private static Set<String> categories(JsonNode mission) {
         var result = new HashSet<String>();
         for (var item : mission.path("objectives"))

@@ -71,7 +71,9 @@ class AdaptivePracticeContractTest {
             List.of(new MarketAiQuestDraft.Objective("milk",1)),List.of("흰 우유900mL1개를 골라요."),
             List.of("숫자900mL를 찾아요.","다르면 진열대에서 바꿔요."),"연습을 마쳤어요.","한 품목에 집중",List.of("FOCUSED_PRACTICE"));
         assertThat(new MarketAiQuestValidator().validate(draft,1)).isSameAs(draft);
-        assertThat(MarketQuestCatalog.eligibleScenarioIds(1)).containsExactly("CUSTOM");
+        assertThat(MarketQuestCatalog.eligibleScenarioIds(1)).contains("CUSTOM").doesNotContain("S01");
+        for (var id : MarketQuestCatalog.eligibleScenarioIds(1))
+            if (!id.equals("CUSTOM")) assertThat(MarketQuestCatalog.requireScenario(id).objectives()).hasSize(1);
         var invalid=new MarketAiQuestDraft(1,"S01",draft.title(),draft.description(),7000,draft.objectives(),draft.briefing(),draft.checkoutDialogue(),draft.successMessage(),draft.adaptationSummary(),draft.reasonCodes());
         assertThatThrownBy(()->new MarketAiQuestValidator().validate(invalid)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(()->new MarketAiDifficultyValidator().validate(new MarketAiDifficultyDraft(1,0,"LOW","LOW","SIMPLIFIED",List.of("FOCUSED_PRACTICE"))))
