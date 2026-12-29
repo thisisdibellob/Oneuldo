@@ -12,7 +12,8 @@
       "bundleIdentifier": "com.oneuldo.app"
     },
     "android": {
-      "package": "com.oneuldo.app",
+      "package": "kr.oneuldo.app",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#D3FFE5",
         "foregroundImage": "./assets/images/app-icon.png"
@@ -28,6 +29,7 @@
       "expo-dev-client",
       "./plugins/with-bllossom-model",
       "./plugins/with-llama-runtime",
+      "./plugins/with-release-signing",
       [
         "expo-audio",
         {
